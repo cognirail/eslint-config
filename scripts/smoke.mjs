@@ -181,6 +181,38 @@ export function run(): string {
   // base turns curly on; the prettier preset that runs last must not switch it back off
   assert.ok(byFile.get('braceless-if.ts').messages.some((message) => message.ruleId === 'curly'));
 
+  // import-x/no-duplicates 与 consistent-type-imports 的修复同轮叠加会写出非法的
+  // `import type Shape, { makeShape }`（TS1363）；import-x 4.19.0 起不再叠加
+  await writeFile(
+    path.join(root, 'src', 'features', 'shape.ts'),
+    `export default class Shape {
+  readonly kind = 'shape';
+}
+
+export function makeShape(): Shape {
+  return new Shape();
+}
+`,
+  );
+  const mixedImports = path.join(root, 'src', 'features', 'mixed-imports.ts');
+  await writeFile(
+    mixedImports,
+    `import Shape from './shape.js';
+import { makeShape } from './shape.js';
+
+export const shape: Shape = makeShape();
+`,
+  );
+  const fixer = new ESLint({
+    cwd: root,
+    fix: true,
+    overrideConfigFile: true,
+    overrideConfig: defineConfig({ tsconfigRootDir: root }),
+  });
+  const [fixed] = await fixer.lintFiles([mixedImports]);
+  assert.match(fixed.output, /^import type Shape from '\.\/shape\.js';$/m);
+  assert.doesNotMatch(fixed.output, /import type \w+\s*,/);
+
   const baseConfig = defineConfig({ disableTypeChecked: true });
   assert.ok(baseConfig.length > 0);
   process.stdout.write('smoke ok\n');
