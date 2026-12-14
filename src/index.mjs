@@ -5,6 +5,7 @@ import { unicorn } from './configs/unicorn.mjs';
 import { sonarjs } from './configs/sonarjs.mjs';
 import { importX } from './configs/import-x.mjs';
 import { node } from './configs/node.mjs';
+import { browser } from './configs/browser.mjs';
 import { prettier } from './configs/prettier.mjs';
 
 const DEFAULT_IGNORES = [
@@ -35,6 +36,7 @@ export function defineConfig(options = {}) {
     abbreviations = {},
     abbreviationIgnore = [],
     testFiles = [],
+    browserFiles = [],
     maxCycleDepth,
   } = options;
 
@@ -81,6 +83,9 @@ export function defineConfig(options = {}) {
 
     // 9. Node.js best practices
     ...node({ testFiles }),
+
+    // 9b. Browser files: browser globals, no Node runtime rules or built-in imports
+    ...browser({ files: browserFiles }),
 
     // 10. Prettier (MUST be last before local semantic overrides)
     ...prettier(),

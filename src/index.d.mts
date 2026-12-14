@@ -65,6 +65,17 @@ export interface DefineConfigOptions {
    * defineConfig({ testFiles: ['**\/__tests__/**'] })
    */
   testFiles?: string[];
+
+  /**
+   * File globs that run in a browser (for example a Vite app's `src/**`).
+   * They get browser globals instead of Node's, skip eslint-plugin-n's Node runtime rules
+   * (`no-unsupported-features/*`, `no-deprecated-api`, `process-exit-as-throw`, `hashbang`),
+   * and may not import Node built-in modules. Build tooling such as `vite.config.ts` stays Node.
+   *
+   * @example
+   * defineConfig({ browserFiles: ['src/**'] })
+   */
+  browserFiles?: string[];
 }
 
 /**

@@ -211,12 +211,49 @@ export const shape: Shape = makeShape();
   // 两条规则都要报出可修复的问题，否则下面的断言测不到「同轮叠加」
   const [unfixed] = await new ESLint(fixerOptions).lintFiles([mixedImports]);
   for (const ruleId of ['import-x/no-duplicates', '@typescript-eslint/consistent-type-imports']) {
-    assert.ok(unfixed.messages.some((message) => message.ruleId === ruleId && message.fix), ruleId);
+    assert.ok(
+      unfixed.messages.some((message) => message.ruleId === ruleId && message.fix),
+      ruleId,
+    );
   }
   const [fixed] = await new ESLint({ ...fixerOptions, fix: true }).lintFiles([mixedImports]);
   assert.equal(fixed.fatalErrorCount, 0);
   assert.match(fixed.output, /^import type Shape from '\.\/shape\.js';$/m);
   assert.doesNotMatch(fixed.output, /import type \w+\s*,/);
+
+  // browserFiles: browser globals such as navigator pass, Node built-in imports fail, other files stay Node
+  await mkdir(path.join(root, 'src', 'web'), { recursive: true });
+  const languageSource = `export function language(): string {
+  return navigator.language;
+}
+`;
+  const browserFile = path.join(root, 'src', 'web', 'language.ts');
+  const nodeFile = path.join(root, 'src', 'features', 'language.ts');
+  const builtinImportFile = path.join(root, 'src', 'web', 'read-file.ts');
+  await writeFile(browserFile, languageSource);
+  await writeFile(nodeFile, languageSource);
+  await writeFile(
+    builtinImportFile,
+    `import { readFileSync } from 'node:fs';
+
+export const read = (file: string): string => readFileSync(file, 'utf8');
+`,
+  );
+  const [browserResult, nodeResult, builtinImportResult] = await new ESLint({
+    cwd: root,
+    overrideConfigFile: true,
+    overrideConfig: defineConfig({ tsconfigRootDir: root, browserFiles: ['src/web/**'] }),
+  }).lintFiles([browserFile, nodeFile, builtinImportFile]);
+  // the Node copy proves the rule fires on this source, so the browser assertion is not vacuous
+  assert.ok(
+    nodeResult.messages.some(
+      (message) => message.ruleId === 'n/no-unsupported-features/node-builtins',
+    ),
+  );
+  assert.deepEqual(browserResult.messages, []);
+  assert.ok(
+    builtinImportResult.messages.some((message) => message.ruleId === 'no-restricted-imports'),
+  );
 
   const baseConfig = defineConfig({ disableTypeChecked: true });
   assert.ok(baseConfig.length > 0);

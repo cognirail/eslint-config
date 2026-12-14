@@ -311,6 +311,9 @@ export default defineConfig({
   // Additional file globs where devDependency imports are allowed (merged with defaults)
   testFiles: ['**/__tests__/**', '**/e2e/**'],
 
+  // Globs of code that runs in a browser (see Environment)
+  browserFiles: ['src/**'],
+
   // Rule overrides (applied last). Keep these for explicit project exceptions,
   // not for lowering the guardrail baseline.
   overrides: {
@@ -418,6 +421,7 @@ or make a name less precise? If yes, the rule is turned off or set to an option 
 - **`no-missing-import`**: Disabled — `eslint-plugin-import-x` with TypeScript resolver already covers this
 - **`no-process-exit`**: Disabled — `process.exit()` is valid in CLI tools and application entry points
 - **`no-unpublished-import`** / **`no-unpublished-require`**: Disabled for test, spec, and config files — devDependencies imports are expected there
+- **Node runtime rules** (`no-unsupported-features/*`, `no-deprecated-api`, `process-exit-as-throw`, `hashbang`): Disabled for `browserFiles` — that code runs on the browsers the bundler targets, not on Node
 
 ### Notable Import-x Customizations
 
@@ -433,6 +437,13 @@ or make a name less precise? If yes, the rule is turned off or set to an option 
 ## Environment
 
 Targets Node.js >= 24 with `ecmaVersion: 'latest'` and Node + ES2025 globals by default. Uses `eslint-plugin-n`'s `flat/recommended-module` preset (ESM-first), with `*.cjs` and `*.cts` parsed as CommonJS.
+
+For a frontend app, list the code that runs in the browser in `browserFiles`. Those files get browser + ES2025 globals instead of Node's, skip `eslint-plugin-n`'s Node runtime rules, and may not import Node built-in modules (`no-restricted-imports`). Build tooling outside those globs, such as `vite.config.ts` and Playwright tests, stays on the Node rules.
+
+```js
+// eslint.config.mjs of a Vite app
+export default defineConfig({ tsconfigRootDir: import.meta.dirname, browserFiles: ['src/**'] });
+```
 
 ## VSCode Setup
 
